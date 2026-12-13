@@ -6,6 +6,8 @@ FunctionModel は、決めたとおりに応答する偽モデル。1回目は�
 
 import json
 
+import pytest
+
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import FunctionModel
 
@@ -94,3 +96,31 @@ def test_regression_cases_are_well_formed():
         assert c["question"].strip()
         assert isinstance(c["expect_lecture"], int) and 1 <= c["expect_lecture"] <= 13
     json.dumps(cases, ensure_ascii=False)
+
+
+@pytest.mark.parametrize(
+    ("answer", "retrieved", "expected"),
+    [
+        ("第2回・PDF p.52", {(2, 52)}, True),
+        ("第2回・PDF p.99", {(2, 52)}, False),
+        ("第2回・PDF p.52", {(3, 52)}, False),
+        ("第2回・PDF p.51, p.52", {(2, 51), (2, 52)}, True),
+        ("第2回・PDF p.51、52", {(2, 51), (2, 52)}, True),
+        ("第2回・PDF p.52, p.99", {(2, 52)}, False),
+        ("第2回・PDF p.52 と第3回・PDF p.10", {(2, 52), (3, 10)}, True),
+        ("第2回・PDF p.52 と第3回・PDF p.10", {(2, 52), (2, 10)}, False),
+        ("第2回・PDF pp.51–53", {(2, 51), (2, 52), (2, 53)}, True),
+        ("第2回・PDF p.51–53", {(2, 51), (2, 53), (2, 54)}, False),
+        ("出典なし", {(2, 52)}, False),
+    ],
+)
+def test_cited_pages_are_retrieved(answer, retrieved, expected):
+    checks = gate.check_answer(answer, ["search_materials"], [], 2, retrieved)
+    assert checks["cited_pages_retrieved"] is expected
+
+
+def test_case_fails_with_unretrieved_page(monkeypatch):
+    monkeypatch.setattr("app.retrieval.search", lambda *args, **kwargs: [HIT])
+    result = gate.run_case(agent_module.agent, CASE, fake_model("固定します（第2回・PDF p.99）"))
+    assert not result["passed"]
+    assert [name for name, ok in result["checks"].items() if not ok] == ["cited_pages_retrieved"]
