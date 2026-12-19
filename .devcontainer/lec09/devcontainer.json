@@ -1,0 +1,31 @@
+{
+  "name": "AIE2026 lecture 9 (open-quri)",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "24",
+      "pnpmVersion": "10.30.0"
+    },
+    "ghcr.io/devcontainers/features/sshd:1": {
+      "version": "latest"
+    }
+  },
+  "containerEnv": {
+    "UV_LINK_MODE": "copy",
+    "QURI_TRACE": "1"
+  },
+  "postCreateCommand": "pipx install uv",
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": {"label": "learning-app", "onAutoForward": "notify"},
+    "8001": {"label": "demo-api", "onAutoForward": "ignore"}
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "python.terminal.activateEnvironment": false,
+        "python-envs.terminal.autoActivationType": "off"
+      }
+    }
+  }
+}
