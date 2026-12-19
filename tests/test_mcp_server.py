@@ -7,9 +7,11 @@ app/mcp_servers.json の glossary サーバーを実際に起動し（stdio）�
 import json
 
 import pytest
-from pydantic_ai.messages import ToolCallPart, ToolReturnPart
+from pydantic_ai.messages import ModelResponse, RetryPromptPart, TextPart, ToolCallPart, ToolReturnPart
+from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
 
+from app import tools
 from app.mcp_agent import (
     MCP_CONFIG,
     ConfigError,
@@ -53,6 +55,25 @@ def test_glossary_result_comes_back_through_mcp(tmp_path):
     assert returns and returns[0].tool_name == GLOSSARY_TOOL
     assert str(returns[0].content).strip()  # 検索結果（または「見つかりませんでした」）が戻っている
     assert result.output
+
+
+def test_invalid_quiz_lecture_reaches_the_model_as_a_tool_return(tmp_path):
+    expected = tools.make_quiz(99)
+
+    def model_step(messages, info):
+        returns = [part for part in messages[-1].parts if isinstance(part, ToolReturnPart)]
+        if not returns:
+            assert "glossary_make_quiz" in {t.name for t in info.function_tools}
+            return ModelResponse(parts=[ToolCallPart("glossary_make_quiz", {"lecture": 99})])
+        assert returns[0].tool_name == "glossary_make_quiz"
+        assert expected in str(returns[0].content)
+        return ModelResponse(parts=[TextPart(expected)])
+
+    result = build_mcp_agent(_glossary_only_config(tmp_path)).run_sync(
+        "第99回のクイズを作って", model=FunctionModel(model_step)
+    )
+    assert result.output == expected
+    assert not _parts(result, RetryPromptPart)
 
 
 def test_describe_servers_tells_command_from_url(tmp_path):

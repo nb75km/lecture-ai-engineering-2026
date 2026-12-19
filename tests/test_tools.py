@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from app import tools
 
 
@@ -37,6 +39,22 @@ def test_search_reports_not_found():
 def test_lecture_summary():
     assert "エージェント" in tools.get_lecture_summary(3)
     assert "まだありません" in tools.get_lecture_summary(99)
+
+
+def test_make_quiz_uses_a_term_from_the_requested_lecture():
+    quiz = json.loads(tools.make_quiz(2))
+    assert (quiz["question"], quiz["answer"]) in {
+        (f"「{term['term']}」とは何ですか？", term["definition"])
+        for term in tools.load_glossary()
+        if term["lecture"] == 2
+    }
+
+
+@pytest.mark.parametrize("lecture", [0, 99])
+def test_make_quiz_suggests_available_lectures(lecture):
+    message = tools.make_quiz(lecture)
+    assert f"第{lecture}回の用語が用語集にない" in message
+    assert "第2回" in message and "選んでください" in message
 
 
 def test_default_question_of_lecture1_is_answerable_from_glossary():
